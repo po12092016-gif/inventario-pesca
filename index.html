@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a2540">
+  <title>Inventario Pesquero - Vigilancia</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root {
+      --primary: #0a2540;
+      --accent: #0077b6;
+      --success: #2a9d8f;
+      --warning: #e76f51;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1d2d35;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+    
+    header {
+      background: var(--primary); color: white; padding: 16px;
+      position: sticky; top: 0; z-index: 100; display: flex;
+      justify-content: space-between; align-items: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    .btn-back { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+
+    .container { padding: 16px; max-width: 600px; margin: auto; }
+    .hidden { display: none !important; }
+
+    .ship-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .ship-card {
+      background: var(--card); border: 2px solid #dce1e7; border-radius: 12px;
+      padding: 20px 12px; text-align: center; cursor: pointer;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05); transition: transform 0.1s;
+    }
+    .ship-card:active { transform: scale(0.97); border-color: var(--accent); }
+    .ship-icon { font-size: 2.5rem; margin-bottom: 8px; display: block; }
+    .ship-name { font-weight: 800; font-size: 1.1rem; color: var(--primary); display: block; }
+    .ship-code { font-size: 0.85rem; color: #5c6b73; }
+
+    .btn-main {
+      width: 100%; background: var(--accent); color: white; border: none;
+      padding: 16px; border-radius: 10px; font-size: 1.1rem; font-weight: bold;
+      cursor: pointer; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-success { background: var(--success); }
+    .btn-warning { background: var(--warning); }
+
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-weight: 700; margin-bottom: 6px; font-size: 0.95rem; }
+    input[type="text"] {
+      width: 100%; padding: 14px; border: 2px solid #cbd5e1; border-radius: 8px;
+      font-size: 1rem; background: white;
+    }
+    input[readonly] { background: #e2e8f0; color: #475569; font-weight: bold; }
+
+    .file-upload-btn {
+      display: block; width: 100%; padding: 18px; text-align: center;
+      border: 2px dashed var(--accent); border-radius: 10px; background: #e0f2fe;
+      color: var(--primary); font-weight: 800; font-size: 1.05rem; cursor: pointer;
+    }
+    input[type="file"] { display: none; }
+
+    .record-card {
+      background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px;
+      border-left: 6px solid var(--success); box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .record-header { display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 10px; }
+    .badge { background: #d1fae5; color: #065f46; padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; }
+    .record-meta p { margin: 4px 0; font-size: 0.95rem; }
+    .media-preview { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+    video, img.doc-preview { width: 100%; border-radius: 8px; max-height: 280px; object-fit: cover; background: #000; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <button id="btnBack" class="btn-back hidden" onclick="goHome()">← Volver</button>
+    <h1 id="headerTitle">Embarcaciones</h1>
+    <span style="font-size: 0.8rem; background: #2a9d8f; padding: 4px 8px; border-radius: 4px;">OFFLINE OK</span>
+  </header>
+
+  <div id="viewShips" class="container">
+    <p style="font-weight: 600; color: #475569;">Seleccione la embarcación a inspeccionar:</p>
+    <div class="ship-grid" id="shipGrid"></div>
+    <button class="btn-main" style="background: #334155; margin-top: 24px;" onclick="addNewShip()">+ Agregar Nueva Embarcación</button>
+  </div>
+
+  <div id="viewGallery" class="container hidden">
+    <button class="btn-main" onclick="openNewRecordForm()">+ Iniciar Nuevo Inventario</button>
+    <h3 style="margin-top: 24px; border-bottom: 2px solid #cbd5e1; padding-bottom: 6px;">Historial de Inventarios</h3>
+    <div id="recordsList"></div>
+  </div>
+
+  <div id="viewForm" class="container hidden">
+    <div class="record-card" style="border-left-color: var(--accent);">
+      <div class="form-group">
+        <label>Fecha y Hora de Inicio (Automático)</label>
+        <input type="text" id="inputDateTime" readonly>
+      </div>
+      <div class="form-group">
+        <label>Nombre del Patrón de Pesca *</label>
+        <input type="text" id="inputPatron" placeholder="Ej. Juan Pérez">
+      </div>
+      <div class="form-group">
+        <label>Nombre del Ingeniero de Pesca *</label>
+        <input type="text" id="inputIngeniero" placeholder="Ej. Ing. Carlos Gómez">
+      </div>
+      <div class="form-group">
+        <label>Nombre del Vigilante (Observador) *</label>
+        <input type="text" id="inputVigilante" placeholder="Su nombre completo">
+      </div>
+
+      <div class="form-group">
+        <label>1. Video de Aparejos y Materiales *</label>
+        <label class="file-upload-btn" for="videoInput">
+          🎥 Grabar Video de Inventario
+        </label>
+        <input type="file" id="videoInput" accept="video/*" capture="environment" onchange="handleVideoSelect(event)">
+        <p id="videoStatus" style="font-size: 0.9rem; color: var(--success); font-weight: bold; margin-top: 6px;"></p>
+      </div>
+
+      <div class="form-group">
+        <label>2. Foto del Acta Física Firmada *</label>
+        <label class="file-upload-btn" for="photoInput" style="border-color: var(--success); background: #d1fae5;">
+          📷 Tomar Foto del Documento
+        </label>
+        <input type="file" id="photoInput" accept="image/*" capture="environment" onchange="handlePhotoSelect(event)">
+        <p id="photoStatus" style="font-size: 0.9rem; color: var(--success); font-weight: bold; margin-top: 6px;"></p>
+      </div>
+
+      <button class="btn-main btn-success" id="btnSave" onclick="saveRecord()">💾 Guardar Inventario Localmente</button>
+      <button class="btn-main btn-warning" onclick="cancelForm()">Cancelar</button>
+    </div>
+  </div>
+  <script>
+    let db;
+    const DB_NAME = "InventarioPescaDB";
+    const DB_VERSION = 1;
+    let currentShip = null;
+    let selectedVideoFile = null;
+    let selectedPhotoFile = null;
+
+    const defaultShips = [
+      { id: "EP-01", name: "TASA 41", code: "CO-12345-PM" },
+      { id: "EP-02", name: "DON MANUEL", code: "CE-54321-PM" },
+      { id: "EP-03", name: "MARÍA ELENA", code: "PS-98765-PM" },
+      { id: "EP-04", name: "SAN PEDRO", code: "CH-11223-PM" }
+    ];
+
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = (e) => {
+      db = e.target.result;
+      if (!db.objectStoreNames.contains("inventarios")) {
+        const store = db.createObjectStore("inventarios", { keyPath: "id", autoIncrement: true });
+        store.createIndex("shipId", "shipId", { unique: false });
+      }
+    };
+    request.onsuccess = (e) => {
+      db = e.target.result;
+      renderShips();
+    };
+
+    function renderShips() {
+      const ships = JSON.parse(localStorage.getItem("ships")) || defaultShips;
+      localStorage.setItem("ships", JSON.stringify(ships));
+      const grid = document.getElementById("shipGrid");
+      grid.innerHTML = "";
+      ships.forEach(ship => {
+        grid.innerHTML += `
+          <div class="ship-card" onclick="openShipGallery('${ship.id}', '${ship.name}')">
+            <span class="ship-icon">🚢</span>
+            <span class="ship-name">${ship.name}</span>
+            <span class="ship-code">${ship.code}</span>
+          </div>
+        `;
+      });
+    }
+
+    function addNewShip() {
+      const name = prompt("Nombre de la embarcación (Ej. COSTA BRAVA):");
+      if (!name) return;
+      const code = prompt("Matrícula (Ej. CE-0000-PM):") || "SIN MATRÍCULA";
+      const ships = JSON.parse(localStorage.getItem("ships")) || [];
+      ships.push({ id: "EP-" + Date.now(), name: name.toUpperCase(), code: code.toUpperCase() });
+      localStorage.setItem("ships", JSON.stringify(ships));
+      renderShips();
+    }
+
+    function openShipGallery(shipId, shipName) {
+      currentShip = { id: shipId, name: shipName };
+      document.getElementById("headerTitle").innerText = shipName;
+      document.getElementById("btnBack").classList.remove("hidden");
+      document.getElementById("viewShips").classList.add("hidden");
+      document.getElementById("viewForm").classList.add("hidden");
+      document.getElementById("viewGallery").classList.remove("hidden");
+      loadShipRecords(shipId);
+    }
+
+    function goHome() {
+      currentShip = null;
+      document.getElementById("headerTitle").innerText = "Embarcaciones";
+      document.getElementById("btnBack").classList.add("hidden");
+      document.getElementById("viewGallery").classList.add("hidden");
+      document.getElementById("viewForm").classList.add("hidden");
+      document.getElementById("viewShips").classList.remove("hidden");
+    }
+
+    function openNewRecordForm() {
+      document.getElementById("viewGallery").classList.add("hidden");
+      document.getElementById("viewForm").classList.remove("hidden");
+
+      const now = new Date();
+      document.getElementById("inputDateTime").value = now.toLocaleDateString('es-PE') + " " + now.toLocaleTimeString('es-PE');
+
+      document.getElementById("inputPatron").value = "";
+      document.getElementById("inputIngeniero").value = "";
+      document.getElementById("videoStatus").innerText = "";
+      document.getElementById("photoStatus").innerText = "";
+      selectedVideoFile = null;
+      selectedPhotoFile = null;
+    }
+
+    function cancelForm() {
+      openShipGallery(currentShip.id, currentShip.name);
+    }
+
+    function handleVideoSelect(event) {
+      const file = event.target.files[0];
+      if (file) {
+        selectedVideoFile = file;
+        const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+        document.getElementById("videoStatus").innerText = `✅ Video listo (${sizeMB} MB)`;
+      }
+    }
+
+    function handlePhotoSelect(event) {
+      const file = event.target.files[0];
+      if (file) {
+        selectedPhotoFile = file;
+        document.getElementById("photoStatus").innerText = `✅ Foto del acta adjuntada`;
+      }
+    }
+
+    function saveRecord() {
+      const dateTime = document.getElementById("inputDateTime").value;
+      const patron = document.getElementById("inputPatron").value.trim();
+      const ingeniero = document.getElementById("inputIngeniero").value.trim();
+      const vigilante = document.getElementById("inputVigilante").value.trim();
+
+      if (!patron || !ingeniero || !vigilante || !selectedVideoFile || !selectedPhotoFile) {
+        alert("⚠️ Por favor complete todos los nombres y adjunte tanto el video como la foto del documento firmado.");
+        return;
+      }
+
+      const btnSave = document.getElementById("btnSave");
+      btnSave.innerText = "⏳ Guardando en memoria...";
+      btnSave.disabled = true;
+
+      const record = {
+        shipId: currentShip.id,
+        shipName: currentShip.name,
+        dateTime,
+        patron,
+        ingeniero,
+        vigilante,
+        videoBlob: selectedVideoFile,
+        photoBlob: selectedPhotoFile,
+        timestamp: Date.now()
+      };
+
+      const tx = db.transaction(["inventarios"], "readwrite");
+      const store = tx.objectStore("inventarios");
+      store.add(record);
+
+      tx.oncomplete = () => {
+        btnSave.innerText = "💾 Guardar Inventario Localmente";
+        btnSave.disabled = false;
+        alert("✅ Inventario guardado correctamente en el dispositivo.");
+        openShipGallery(currentShip.id, currentShip.name);
+      };
+    }
+
+    function loadShipRecords(shipId) {
+      const list = document.getElementById("recordsList");
+      list.innerHTML = "<p>Cargando registros...</p>";
+
+      const tx = db.transaction(["inventarios"], "readonly");
+      const store = tx.objectStore("inventarios");
+      const index = store.index("shipId");
+      const request = index.getAll(shipId);
+
+      request.onsuccess = () => {
+        const records = request.result.reverse();
+        if (records.length === 0) {
+          list.innerHTML = "<p style='color:#64748b;'>No hay inventarios grabados para esta embarcación.</p>";
+          return;
+        }
+
+        list.innerHTML = "";
+        records.forEach(rec => {
+          const videoURL = URL.createObjectURL(rec.videoBlob);
+          const photoURL = URL.createObjectURL(rec.photoBlob);
+
+          list.innerHTML += `
+            <div class="record-card">
+              <div class="record-header">
+                <strong>📅 ${rec.dateTime}</strong>
+                <span class="badge">Guardado Local</span>
+              </div>
+              <div class="record-meta">
+                <p><strong>Patrón:</strong> ${rec.patron}</p>
+                <p><strong>Ing. Pesca:</strong> ${rec.ingeniero}</p>
+                <p><strong>Vigilante:</strong> ${rec.vigilante}</p>
+              </div>
+              <div class="media-preview">
+                <label>🎥 Video de Evidencia:</label>
+                <video src="${videoURL}" controls preload="metadata"></video>
+                <label>📄 Acta Firmada:</label>
+                <img src="${photoURL}" class="doc-preview" alt="Acta Firmada">
+              </div>
+            </div>
+          `;
+        });
+      };
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(err => console.log('Error SW:', err));
+    }
+  </script>
+</body>
+</html>

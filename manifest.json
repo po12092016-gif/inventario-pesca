@@ -1,0 +1,25 @@
+{
+  "name": "Inventario Pesquero - Vigilancia",
+  "short_name": "Inv. Pesca",
+  "description": "Registro local y evidencia multimedia de inventarios de aparejos y materiales pesqueros.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6f9",
+  "theme_color": "#0a2540",
+  "icons": [
+    {
+      "src": "https://flaticon.com",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://flaticon.com",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
