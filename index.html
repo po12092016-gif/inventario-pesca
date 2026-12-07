@@ -12,6 +12,7 @@
       --accent: #0077b6;
       --success: #2a9d8f;
       --warning: #e76f51;
+      --danger: #d62828;
       --bg: #f4f6f9;
       --card: #ffffff;
       --text: #1d2d35;
@@ -50,20 +51,34 @@
     .btn-success { background: var(--success); }
     .btn-warning { background: var(--warning); }
 
-    .form-group { margin-bottom: 16px; }
+    .form-group { margin-bottom: 18px; }
     label { display: block; font-weight: 700; margin-bottom: 6px; font-size: 0.95rem; }
-    input[type="text"] {
-      width: 100%; padding: 14px; border: 2px solid #cbd5e1; border-radius: 8px;
+    input[type="text"], textarea {
+      width: 100%; padding: 12px; border: 2px solid #cbd5e1; border-radius: 8px;
       font-size: 1rem; background: white;
     }
+    textarea { resize: vertical; min-height: 85px; }
     input[readonly] { background: #e2e8f0; color: #475569; font-weight: bold; }
 
     .file-upload-btn {
-      display: block; width: 100%; padding: 18px; text-align: center;
+      display: block; width: 100%; padding: 16px; text-align: center;
       border: 2px dashed var(--accent); border-radius: 10px; background: #e0f2fe;
-      color: var(--primary); font-weight: 800; font-size: 1.05rem; cursor: pointer;
+      color: var(--primary); font-weight: 800; font-size: 1rem; cursor: pointer;
     }
     input[type="file"] { display: none; }
+
+    .media-item-box {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+      padding: 12px; margin-top: 10px; position: relative;
+    }
+    .media-item-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; font-size: 0.85rem; font-weight: bold; color: var(--primary);
+    }
+    .btn-remove {
+      background: var(--danger); color: white; border: none; border-radius: 6px;
+      padding: 4px 10px; font-size: 0.8rem; font-weight: bold; cursor: pointer;
+    }
 
     .record-card {
       background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px;
@@ -72,8 +87,16 @@
     .record-header { display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 10px; }
     .badge { background: #d1fae5; color: #065f46; padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; }
     .record-meta p { margin: 4px 0; font-size: 0.95rem; }
-    .media-preview { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
-    video, img.doc-preview { width: 100%; border-radius: 8px; max-height: 280px; object-fit: cover; background: #000; }
+    .obs-box {
+      background: #fffbeb; border-left: 4px solid #f59e0b; padding: 10px;
+      border-radius: 6px; margin-top: 10px; font-size: 0.92rem; color: #78350f;
+    }
+    .gallery-block { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0; }
+    .gallery-caption {
+      font-weight: 700; font-size: 0.9rem; color: var(--primary); margin: 6px 0;
+      background: #f1f5f9; padding: 6px 10px; border-radius: 6px;
+    }
+    video, img.doc-preview { width: 100%; border-radius: 8px; max-height: 280px; object-fit: cover; background: #000; display: block; }
   </style>
 </head>
 <body>
@@ -111,26 +134,34 @@
         <input type="text" id="inputIngeniero" placeholder="Ej. Ing. Carlos Gómez">
       </div>
       <div class="form-group">
+        <label>Nombre del Motorista *</label>
+        <input type="text" id="inputMotorista" placeholder="Ej. Luis Ramírez">
+      </div>
+      <div class="form-group">
         <label>Nombre del Vigilante (Observador) *</label>
         <input type="text" id="inputVigilante" placeholder="Su nombre completo">
       </div>
-
       <div class="form-group">
-        <label>1. Video de Aparejos y Materiales *</label>
-        <label class="file-upload-btn" for="videoInput">
-          🎥 Grabar Video de Inventario
-        </label>
-        <input type="file" id="videoInput" accept="video/*" capture="environment" onchange="handleVideoSelect(event)">
-        <p id="videoStatus" style="font-size: 0.9rem; color: var(--success); font-weight: bold; margin-top: 6px;"></p>
+        <label>Observaciones del Inventario (Opcional)</label>
+        <textarea id="inputObservaciones" placeholder="Anote novedades, aparejos dañados, faltantes o comentarios relevantes..."></textarea>
       </div>
 
       <div class="form-group">
-        <label>2. Foto del Acta Física Firmada *</label>
-        <label class="file-upload-btn" for="photoInput" style="border-color: var(--success); background: #d1fae5;">
-          📷 Tomar Foto del Documento
+        <label>1. Videos de Aparejos y Materiales *</label>
+        <label class="file-upload-btn" for="videoInput">
+          🎥 + Grabar / Agregar Video
         </label>
-        <input type="file" id="photoInput" accept="image/*" capture="environment" onchange="handlePhotoSelect(event)">
-        <p id="photoStatus" style="font-size: 0.9rem; color: var(--success); font-weight: bold; margin-top: 6px;"></p>
+        <input type="file" id="videoInput" accept="video/*" capture="environment" onchange="handleAddVideo(event)">
+        <div id="videoListContainer"></div>
+      </div>
+
+      <div class="form-group">
+        <label>2. Fotos de Actas y Evidencias *</label>
+        <label class="file-upload-btn" for="photoInput" style="border-color: var(--success); background: #d1fae5;">
+          📷 + Tomar / Agregar Foto
+        </label>
+        <input type="file" id="photoInput" accept="image/*" capture="environment" onchange="handleAddPhoto(event)">
+        <div id="photoListContainer"></div>
       </div>
 
       <button class="btn-main btn-success" id="btnSave" onclick="saveRecord()">💾 Guardar Inventario Localmente</button>
@@ -140,10 +171,11 @@
   <script>
     let db;
     const DB_NAME = "InventarioPescaDB";
-    const DB_VERSION = 1;
+    const DB_VERSION = 2;
     let currentShip = null;
-    let selectedVideoFile = null;
-    let selectedPhotoFile = null;
+    
+    let videoItems = [];
+    let photoItems = [];
 
     const defaultShips = [
       { id: "EP-01", name: "TASA 41", code: "CO-12345-PM" },
@@ -219,46 +251,109 @@
 
       document.getElementById("inputPatron").value = "";
       document.getElementById("inputIngeniero").value = "";
-      document.getElementById("videoStatus").innerText = "";
-      document.getElementById("photoStatus").innerText = "";
-      selectedVideoFile = null;
-      selectedPhotoFile = null;
+      document.getElementById("inputMotorista").value = "";
+      document.getElementById("inputObservaciones").value = "";
+      videoItems = [];
+      photoItems = [];
+      renderVideoList();
+      renderPhotoList();
     }
 
     function cancelForm() {
       openShipGallery(currentShip.id, currentShip.name);
     }
 
-    function handleVideoSelect(event) {
+    function handleAddVideo(event) {
       const file = event.target.files[0];
-      if (file) {
-        selectedVideoFile = file;
-        const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
-        document.getElementById("videoStatus").innerText = `✅ Video listo (${sizeMB} MB)`;
-      }
+      if (!file) return;
+      const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+      videoItems.push({ file: file, description: "", sizeMB: sizeMB });
+      event.target.value = "";
+      renderVideoList();
     }
 
-    function handlePhotoSelect(event) {
-      const file = event.target.files[0];
-      if (file) {
-        selectedPhotoFile = file;
-        document.getElementById("photoStatus").innerText = `✅ Foto del acta adjuntada`;
-      }
+    function updateVideoDesc(index, value) {
+      videoItems[index].description = value;
     }
 
+    function removeVideo(index) {
+      videoItems.splice(index, 1);
+      renderVideoList();
+    }
+
+    function renderVideoList() {
+      const container = document.getElementById("videoListContainer");
+      container.innerHTML = "";
+      videoItems.forEach((item, index) => {
+        container.innerHTML += `
+          <div class="media-item-box">
+            <div class="media-item-header">
+              <span>🎥 Video #${index + 1} (${item.sizeMB} MB)</span>
+              <button type="button" class="btn-remove" onclick="removeVideo(${index})">Quitar</button>
+            </div>
+            <input type="text" placeholder="Descripción del video (Ej. Red de cerco y cabos)*" 
+                   value="${item.description}" oninput="updateVideoDesc(${index}, this.value)">
+          </div>
+        `;
+      });
+    }
+
+    function handleAddPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      photoItems.push({ file: file, title: "" });
+      event.target.value = "";
+      renderPhotoList();
+    }
+
+    function updatePhotoTitle(index, value) {
+      photoItems[index].title = value;
+    }
+
+    function removePhoto(index) {
+      photoItems.splice(index, 1);
+      renderPhotoList();
+    }
+
+    function renderPhotoList() {
+      const container = document.getElementById("photoListContainer");
+      container.innerHTML = "";
+      photoItems.forEach((item, index) => {
+        container.innerHTML += `
+          <div class="media-item-box" style="border-left: 4px solid var(--success);">
+            <div class="media-item-header">
+              <span>📷 Foto #${index + 1} adjuntada</span>
+              <button type="button" class="btn-remove" onclick="removePhoto(${index})">Quitar</button>
+            </div>
+            <input type="text" placeholder="Título de la foto (Ej. Hoja 1 Acta Firmada)*" 
+                   value="${item.title}" oninput="updatePhotoTitle(${index}, this.value)">
+          </div>
+        `;
+      });
+    }
     function saveRecord() {
       const dateTime = document.getElementById("inputDateTime").value;
       const patron = document.getElementById("inputPatron").value.trim();
       const ingeniero = document.getElementById("inputIngeniero").value.trim();
+      const motorista = document.getElementById("inputMotorista").value.trim();
       const vigilante = document.getElementById("inputVigilante").value.trim();
+      const observaciones = document.getElementById("inputObservaciones").value.trim();
 
-      if (!patron || !ingeniero || !vigilante || !selectedVideoFile || !selectedPhotoFile) {
-        alert("⚠️ Por favor complete todos los nombres y adjunte tanto el video como la foto del documento firmado.");
+      if (!patron || !ingeniero || !motorista || !vigilante) {
+        alert("⚠️ Complete los nombres del Patrón, Ingeniero, Motorista y Vigilante.");
+        return;
+      }
+      if (videoItems.length === 0 || photoItems.length === 0) {
+        alert("⚠️ Debe agregar al menos un video y una foto del documento.");
+        return;
+      }
+      if (videoItems.some(v => !v.description.trim()) || photoItems.some(p => !p.title.trim())) {
+        alert("⚠️ Complete la descripción de todos los videos y el título de todas las fotos.");
         return;
       }
 
       const btnSave = document.getElementById("btnSave");
-      btnSave.innerText = "⏳ Guardando en memoria...";
+      btnSave.innerText = "⏳ Guardando archivos en memoria...";
       btnSave.disabled = true;
 
       const record = {
@@ -267,9 +362,11 @@
         dateTime,
         patron,
         ingeniero,
+        motorista,
         vigilante,
-        videoBlob: selectedVideoFile,
-        photoBlob: selectedPhotoFile,
+        observaciones,
+        videos: videoItems.map(v => ({ blob: v.file, description: v.description.trim() })),
+        photos: photoItems.map(p => ({ blob: p.file, title: p.title.trim() })),
         timestamp: Date.now()
       };
 
@@ -303,26 +400,49 @@
 
         list.innerHTML = "";
         records.forEach(rec => {
-          const videoURL = URL.createObjectURL(rec.videoBlob);
-          const photoURL = URL.createObjectURL(rec.photoBlob);
+          let videosHTML = "";
+          const videosList = rec.videos || (rec.videoBlob ? [{ blob: rec.videoBlob, description: "Video de Inventario" }] : []);
+          videosList.forEach((v, idx) => {
+            const vURL = URL.createObjectURL(v.blob);
+            videosHTML += `
+              <div class="gallery-block">
+                <div class="gallery-caption">🎥 Video ${idx + 1}: ${v.description}</div>
+                <video src="${vURL}" controls preload="metadata"></video>
+              </div>
+            `;
+          });
+
+          let photosHTML = "";
+          const photosList = rec.photos || (rec.photoBlob ? [{ blob: rec.photoBlob, title: "Acta Firmada" }] : []);
+          photosList.forEach((p, idx) => {
+            const pURL = URL.createObjectURL(p.blob);
+            photosHTML += `
+              <div class="gallery-block">
+                <div class="gallery-caption">📷 Foto ${idx + 1}: ${p.title}</div>
+                <img src="${pURL}" class="doc-preview" alt="${p.title}">
+              </div>
+            `;
+          });
+
+          const obsHTML = rec.observaciones 
+            ? `<div class="obs-box"><strong>📝 Observaciones:</strong> ${rec.observaciones}</div>` 
+            : "";
 
           list.innerHTML += `
             <div class="record-card">
               <div class="record-header">
                 <strong>📅 ${rec.dateTime}</strong>
-                <span class="badge">Guardado Local</span>
+                <span class="badge">${videosList.length} vid · ${photosList.length} fotos</span>
               </div>
               <div class="record-meta">
                 <p><strong>Patrón:</strong> ${rec.patron}</p>
                 <p><strong>Ing. Pesca:</strong> ${rec.ingeniero}</p>
+                <p><strong>Motorista:</strong> ${rec.motorista || "No registrado"}</p>
                 <p><strong>Vigilante:</strong> ${rec.vigilante}</p>
               </div>
-              <div class="media-preview">
-                <label>🎥 Video de Evidencia:</label>
-                <video src="${videoURL}" controls preload="metadata"></video>
-                <label>📄 Acta Firmada:</label>
-                <img src="${photoURL}" class="doc-preview" alt="Acta Firmada">
-              </div>
+              ${obsHTML}
+              ${videosHTML}
+              ${photosHTML}
             </div>
           `;
         });
