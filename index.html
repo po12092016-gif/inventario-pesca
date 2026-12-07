@@ -29,7 +29,7 @@
     header h1 { margin: 0; font-size: 1.2rem; }
     .btn-back { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; }
 
-    .container { padding: 16px; max-width: 600px; margin: auto; }
+    .container { padding: 16px; max-width: 650px; margin: auto; }
     .hidden { display: none !important; }
 
     .ship-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -42,7 +42,6 @@
     .ship-icon { font-size: 2.5rem; margin-bottom: 8px; display: block; }
     .ship-name { font-weight: 800; font-size: 1.1rem; color: var(--primary); display: block; }
     .ship-code { font-size: 0.85rem; color: #5c6b73; }
-
     .btn-main {
       width: 100%; background: var(--accent); color: white; border: none;
       padding: 16px; border-radius: 10px; font-size: 1.1rem; font-weight: bold;
@@ -81,7 +80,7 @@
     }
 
     .record-card {
-      background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px;
+      background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 18px;
       border-left: 6px solid var(--success); box-shadow: 0 2px 6px rgba(0,0,0,0.08);
     }
     .record-header { display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 10px; }
@@ -91,6 +90,17 @@
       background: #fffbeb; border-left: 4px solid #f59e0b; padding: 10px;
       border-radius: 6px; margin-top: 10px; font-size: 0.92rem; color: #78350f;
     }
+
+    .action-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0;
+    }
+    .btn-action {
+      padding: 12px 10px; border: none; border-radius: 8px; font-weight: bold;
+      font-size: 0.9rem; cursor: pointer; color: white; text-align: center;
+    }
+    .btn-download { background: #1e293b; }
+    .btn-pdf { background: #b91c1c; }
+
     .gallery-block { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0; }
     .gallery-caption {
       font-weight: 700; font-size: 0.9rem; color: var(--primary); margin: 6px 0;
@@ -173,6 +183,7 @@
     const DB_NAME = "InventarioPescaDB";
     const DB_VERSION = 2;
     let currentShip = null;
+    let currentShipRecords = [];
     
     let videoItems = [];
     let photoItems = [];
@@ -204,7 +215,7 @@
       grid.innerHTML = "";
       ships.forEach(ship => {
         grid.innerHTML += `
-          <div class="ship-card" onclick="openShipGallery('${ship.id}', '${ship.name}')">
+          <div class="ship-card" onclick="openShipGallery('${ship.id}', '${ship.name}', '${ship.code}')">
             <span class="ship-icon">🚢</span>
             <span class="ship-name">${ship.name}</span>
             <span class="ship-code">${ship.code}</span>
@@ -223,8 +234,8 @@
       renderShips();
     }
 
-    function openShipGallery(shipId, shipName) {
-      currentShip = { id: shipId, name: shipName };
+    function openShipGallery(shipId, shipName, shipCode = "") {
+      currentShip = { id: shipId, name: shipName, code: shipCode };
       document.getElementById("headerTitle").innerText = shipName;
       document.getElementById("btnBack").classList.remove("hidden");
       document.getElementById("viewShips").classList.add("hidden");
@@ -260,7 +271,7 @@
     }
 
     function cancelForm() {
-      openShipGallery(currentShip.id, currentShip.name);
+      openShipGallery(currentShip.id, currentShip.name, currentShip.code);
     }
 
     function handleAddVideo(event) {
@@ -272,14 +283,8 @@
       renderVideoList();
     }
 
-    function updateVideoDesc(index, value) {
-      videoItems[index].description = value;
-    }
-
-    function removeVideo(index) {
-      videoItems.splice(index, 1);
-      renderVideoList();
-    }
+    function updateVideoDesc(index, value) { videoItems[index].description = value; }
+    function removeVideo(index) { videoItems.splice(index, 1); renderVideoList(); }
 
     function renderVideoList() {
       const container = document.getElementById("videoListContainer");
@@ -306,14 +311,8 @@
       renderPhotoList();
     }
 
-    function updatePhotoTitle(index, value) {
-      photoItems[index].title = value;
-    }
-
-    function removePhoto(index) {
-      photoItems.splice(index, 1);
-      renderPhotoList();
-    }
+    function updatePhotoTitle(index, value) { photoItems[index].title = value; }
+    function removePhoto(index) { photoItems.splice(index, 1); renderPhotoList(); }
 
     function renderPhotoList() {
       const container = document.getElementById("photoListContainer");
@@ -359,6 +358,7 @@
       const record = {
         shipId: currentShip.id,
         shipName: currentShip.name,
+        shipCode: currentShip.code,
         dateTime,
         patron,
         ingeniero,
@@ -378,7 +378,7 @@
         btnSave.innerText = "💾 Guardar Inventario Localmente";
         btnSave.disabled = false;
         alert("✅ Inventario guardado correctamente en el dispositivo.");
-        openShipGallery(currentShip.id, currentShip.name);
+        openShipGallery(currentShip.id, currentShip.name, currentShip.code);
       };
     }
 
@@ -392,14 +392,14 @@
       const request = index.getAll(shipId);
 
       request.onsuccess = () => {
-        const records = request.result.reverse();
-        if (records.length === 0) {
+        currentShipRecords = request.result.reverse();
+        if (currentShipRecords.length === 0) {
           list.innerHTML = "<p style='color:#64748b;'>No hay inventarios grabados para esta embarcación.</p>";
           return;
         }
 
         list.innerHTML = "";
-        records.forEach(rec => {
+        currentShipRecords.forEach((rec, recIndex) => {
           let videosHTML = "";
           const videosList = rec.videos || (rec.videoBlob ? [{ blob: rec.videoBlob, description: "Video de Inventario" }] : []);
           videosList.forEach((v, idx) => {
@@ -441,12 +441,216 @@
                 <p><strong>Vigilante:</strong> ${rec.vigilante}</p>
               </div>
               ${obsHTML}
+              <div class="action-bar">
+                <button type="button" class="btn-action btn-download" onclick="downloadAllMedia(${recIndex})">⬇️ Descargar Archivos</button>
+                <button type="button" class="btn-action btn-pdf" id="btnPdf-${recIndex}" onclick="generateExecutivePDF(${recIndex})">📄 Resumen PDF</button>
+              </div>
               ${videosHTML}
               ${photosHTML}
             </div>
           `;
         });
       };
+    }
+
+    function downloadAllMedia(recIndex) {
+      const rec = currentShipRecords[recIndex];
+      const safeShip = rec.shipName.replace(/[^a-z0-9]/gi, '_');
+      const safeDate = rec.dateTime.replace(/[^0-9]/g, '_');
+
+      const videosList = rec.videos || (rec.videoBlob ? [{ blob: rec.videoBlob, description: "Video_Inventario" }] : []);
+      const photosList = rec.photos || (rec.photoBlob ? [{ blob: rec.photoBlob, title: "Acta_Firmada" }] : []);
+
+      let delay = 0;
+
+      videosList.forEach((v, idx) => {
+        setTimeout(() => {
+          const safeDesc = v.description.substring(0, 25).replace(/[^a-z0-9]/gi, '_');
+          const ext = v.blob.type.includes('webm') ? 'webm' : 'mp4';
+          triggerDownload(v.blob, `${safeShip}_${safeDate}_Video${idx + 1}_${safeDesc}.${ext}`);
+        }, delay);
+        delay += 600;
+      });
+
+      photosList.forEach((p, idx) => {
+        setTimeout(() => {
+          const safeTitle = p.title.substring(0, 25).replace(/[^a-z0-9]/gi, '_');
+          const ext = p.blob.type.includes('png') ? 'png' : 'jpg';
+          triggerDownload(p.blob, `${safeShip}_${safeDate}_Foto${idx + 1}_${safeTitle}.${ext}`);
+        }, delay);
+        delay += 600;
+      });
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 200);
+    }
+    function extractVideoThumbnail(videoBlob) {
+      return new Promise((resolve) => {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.muted = true;
+        video.playsInline = true;
+        const url = URL.createObjectURL(videoBlob);
+        video.src = url;
+
+        video.onloadeddata = () => {
+          video.currentTime = Math.min(1, video.duration / 2 || 0.1);
+        };
+
+        video.onseeked = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 320;
+          canvas.height = (video.videoHeight / video.videoWidth) * 320 || 180;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          URL.revokeObjectURL(url);
+          resolve(dataUrl);
+        };
+
+        video.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve("");
+        };
+      });
+    }
+
+    function fileToDataURL(blob) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function generateExecutivePDF(recIndex) {
+      const btn = document.getElementById(`btnPdf-${recIndex}`);
+      btn.innerText = "⏳ Generando PDF...";
+      btn.disabled = true;
+
+      const rec = currentShipRecords[recIndex];
+      const videosList = rec.videos || (rec.videoBlob ? [{ blob: rec.videoBlob, description: "Video de Inventario" }] : []);
+      const photosList = rec.photos || (rec.photoBlob ? [{ blob: rec.photoBlob, title: "Acta Firmada" }] : []);
+
+      const videoThumbs = [];
+      for (let i = 0; i < videosList.length; i++) {
+        const thumb = await extractVideoThumbnail(videosList[i].blob);
+        const sizeMB = (videosList[i].blob.size / (1024 * 1024)).toFixed(1);
+        videoThumbs.push({ thumb, description: videosList[i].description, sizeMB });
+      }
+
+      const photoThumbs = [];
+      for (let i = 0; i < photosList.length; i++) {
+        const dataUrl = await fileToDataURL(photosList[i].blob);
+        photoThumbs.push({ dataUrl, title: photosList[i].title });
+      }
+
+      btn.innerText = "📄 Resumen PDF";
+      btn.disabled = false;
+
+      const printWin = window.open('', '_blank');
+      printWin.document.write(`
+        <!DOCTYPE html>
+        <html lang="es">
+        <head>
+          <meta charset="UTF-8">
+          <title>Resumen Ejecutivo - ${rec.shipName}</title>
+          <style>
+            body { font-family: Arial, sans-serif; color: #1e293b; margin: 24px; line-height: 1.4; }
+            .report-header { border-bottom: 3px solid #0a2540; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
+            .report-header h1 { margin: 0; color: #0a2540; font-size: 20px; }
+            .report-header p { margin: 4px 0 0; font-size: 13px; color: #475569; }
+            .meta-table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 13px; }
+            .meta-table td { border: 1px solid #cbd5e1; padding: 8px 10px; }
+            .meta-table td.label { background: #f1f5f9; font-weight: bold; width: 22%; color: #0a2540; }
+            .obs-section { background: #fffbeb; border: 1px solid #f59e0b; padding: 10px 12px; border-radius: 6px; margin-bottom: 20px; font-size: 13px; }
+            h2 { font-size: 15px; color: #0a2540; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-top: 20px; }
+            .thumb-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 10px; }
+            .thumb-card { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; page-break-inside: avoid; }
+            .thumb-card img { width: 100%; height: 160px; object-fit: cover; border-radius: 4px; background: #000; }
+            .thumb-caption { font-size: 12px; font-weight: bold; margin-top: 6px; color: #0f172a; }
+            .thumb-sub { font-size: 11px; color: #64748b; }
+            .footer-sign { margin-top: 35px; font-size: 11px; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+            @media print { .no-print { display: none; } }
+          </style>
+        </head>
+        <body>
+          <div class="no-print" style="background:#e0f2fe; padding:12px; border-radius:8px; margin-bottom:16px; text-align:center;">
+            <button onclick="window.print()" style="background:#0a2540; color:white; border:none; padding:10px 20px; font-size:14px; font-weight:bold; border-radius:6px; cursor:pointer;">🖨️ Guardar como PDF / Imprimir</button>
+          </div>
+          <div class="report-header">
+            <div>
+              <h1>RESUMEN EJECUTIVO DE INVENTARIO PESQUERO</h1>
+              <p>Control de Aparejos y Materiales a Bordo · Área de Vigilancia</p>
+            </div>
+            <div style="text-align:right; font-size:12px;">
+              <strong>Fecha y Hora:</strong><br>${rec.dateTime}
+            </div>
+          </div>
+
+          <table class="meta-table">
+            <tr>
+              <td class="label">Embarcación:</td>
+              <td><strong>${rec.shipName}</strong> ${rec.shipCode ? '(' + rec.shipCode + ')' : ''}</td>
+              <td class="label">Patrón de Pesca:</td>
+              <td>${rec.patron}</td>
+            </tr>
+            <tr>
+              <td class="label">Ing. de Pesca:</td>
+              <td>${rec.ingeniero}</td>
+              <td class="label">Motorista:</td>
+              <td>${rec.motorista || 'No registrado'}</td>
+            </tr>
+            <tr>
+              <td class="label">Vigilante (Obs.):</td>
+              <td colspan="3">${rec.vigilante}</td>
+            </tr>
+          </table>
+
+          ${rec.observaciones ? `<div class="obs-section"><strong>Observaciones Registradas:</strong> ${rec.observaciones}</div>` : ''}
+
+          <h2>1. Evidencia en Video (${videoThumbs.length} archivos grabados)</h2>
+          <div class="thumb-grid">
+            ${videoThumbs.map((v, i) => `
+              <div class="thumb-card">
+                ${v.thumb ? `<img src="${v.thumb}" alt="Miniatura Video">` : `<div style="height:160px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:12px;">Vista previa no disponible</div>`}
+                <div class="thumb-caption">🎥 Video #${i + 1}: ${v.description}</div>
+                <div class="thumb-sub">Archivo multimedia respaldo (${v.sizeMB} MB)</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <h2>2. Evidencia Fotográfica y Actas Firmadas (${photoThumbs.length} imágenes)</h2>
+          <div class="thumb-grid">
+            ${photoThumbs.map((p, i) => `
+              <div class="thumb-card">
+                <img src="${p.dataUrl}" alt="${p.title}">
+                <div class="thumb-caption">📷 Foto #${i + 1}: ${p.title}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="footer-sign">
+            Documento generado automáticamente desde el sistema local de inventario pesquero · Los videos originales en alta resolución permanecen archivados en el respaldo digital.
+          </div>
+          <script>
+            setTimeout(() => { window.print(); }, 500);
+          <\/script>
+        </body>
+        </html>
+      `);
+      printWin.document.close();
     }
 
     if ('serviceWorker' in navigator) {
