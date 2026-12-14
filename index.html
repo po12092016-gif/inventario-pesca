@@ -142,23 +142,23 @@
       </div>
       <div class="form-group">
         <label>Nombre del Patrón de Pesca *</label>
-        <input type="text" id="inputPatron" placeholder="Ej. Juan Pérez" oninput="saveDraftToDB()">
+        <input type="text" id="inputPatron" placeholder="Ej. Juan Pérez" oninput="saveDraftText()">
       </div>
       <div class="form-group">
         <label>Nombre del Ingeniero de Pesca *</label>
-        <input type="text" id="inputIngeniero" placeholder="Ej. Ing. Carlos Gómez" oninput="saveDraftToDB()">
+        <input type="text" id="inputIngeniero" placeholder="Ej. Ing. Carlos Gómez" oninput="saveDraftText()">
       </div>
       <div class="form-group">
         <label>Nombre del Motorista *</label>
-        <input type="text" id="inputMotorista" placeholder="Ej. Luis Ramírez" oninput="saveDraftToDB()">
+        <input type="text" id="inputMotorista" placeholder="Ej. Luis Ramírez" oninput="saveDraftText()">
       </div>
       <div class="form-group">
         <label>Nombre del Vigilante (Observador) *</label>
-        <input type="text" id="inputVigilante" placeholder="Su nombre completo" oninput="saveDraftToDB()">
+        <input type="text" id="inputVigilante" placeholder="Su nombre completo" oninput="saveDraftText()">
       </div>
       <div class="form-group">
         <label>Observaciones del Inventario (Opcional)</label>
-        <textarea id="inputObservaciones" placeholder="Anote novedades, aparejos dañados, faltantes o comentarios relevantes..." oninput="saveDraftToDB()"></textarea>
+        <textarea id="inputObservaciones" placeholder="Anote novedades, aparejos dañados, faltantes o comentarios relevantes..." oninput="saveDraftText()"></textarea>
       </div>
 
       <div class="form-group">
@@ -186,11 +186,11 @@
   <script>
     let db;
     const DB_NAME = "InventarioPescaDB";
-    const DB_VERSION = 3; // Actualizado con almacén de borradores
+    const DB_VERSION = 4;
     let currentShip = null;
     let currentShipRecords = [];
-    let videoItems = [];
-    let photoItems = [];
+    let videoItems = []; // { buffer: ArrayBuffer, mimeType: string, description: string, sizeMB: string }
+    let photoItems = []; // { buffer: ArrayBuffer, mimeType: string, title: string }
 
     if (navigator.storage && navigator.storage.persist) {
       navigator.storage.persist();
@@ -210,24 +210,30 @@
         const store = db.createObjectStore("inventarios", { keyPath: "id", autoIncrement: true });
         store.createIndex("shipId", "shipId", { unique: false });
       }
-      if (!db.objectStoreNames.contains("borrador")) {
-        db.createObjectStore("borrador", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("borrador_media")) {
+        db.createObjectStore("borrador_media", { keyPath: "id" });
       }
     };
     request.onsuccess = (e) => {
       db = e.target.result;
       renderShips();
-      checkPendingDraft(); // Verifica si la página se reinició con un inventario abierto
+      checkPendingDraft();
     };
 
-    // --- AUTOGUARDADO DE BORRADOR EN INDEXEDDB ---
-    function saveDraftToDB() {
-      if (!db || !currentShip) return;
-      const statusEl = document.getElementById("draftStatus");
-      statusEl.innerText = "⏳ Guardando respaldo temporal...";
+    // Convierte un archivo de cámara a bytes puros (ArrayBuffer) para que nunca caduque
+    function fileToArrayBuffer(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(file);
+      });
+    }
 
-      const draftData = {
-        id: "active_draft",
+    // Guarda textos al instante en localStorage (0 milisegundos, nunca falla al cerrar cámara)
+    function saveDraftText() {
+      if (!currentShip) return;
+      const textDraft = {
         ship: currentShip,
         dateTime: document.getElementById("inputDateTime").value,
         patron: document.getElementById("inputPatron").value,
@@ -235,49 +241,76 @@
         motorista: document.getElementById("inputMotorista").value,
         vigilante: document.getElementById("inputVigilante").value,
         observaciones: document.getElementById("inputObservaciones").value,
+        videoDescriptions: videoItems.map(v => v.description),
+        photoTitles: photoItems.map(p => p.title)
+      };
+      localStorage.setItem("active_draft_text", JSON.stringify(textDraft));
+    }
+
+    // Guarda los bytes de fotos y videos en IndexedDB
+    function saveDraftMedia() {
+      if (!db) return;
+      const statusEl = document.getElementById("draftStatus");
+      statusEl.innerText = "⏳ Asegurando archivos en memoria...";
+
+      const tx = db.transaction(["borrador_media"], "readwrite");
+      tx.objectStore("borrador_media").put({
+        id: "active_media",
         videos: videoItems,
         photos: photoItems
-      };
-
-      const tx = db.transaction(["borrador"], "readwrite");
-      tx.objectStore("borrador").put(draftData);
+      });
       tx.oncomplete = () => {
-        statusEl.innerText = "✅ Borrador guardado en memoria (Seguro contra reinicios)";
+        statusEl.innerText = "✅ Datos y archivos protegidos contra reinicios";
       };
     }
 
-    function clearDraftFromDB(callback) {
-      if (!db) return;
-      const tx = db.transaction(["borrador"], "readwrite");
-      tx.objectStore("borrador").delete("active_draft");
+    function clearAllDraft(callback) {
+      localStorage.removeItem("active_draft_text");
+      if (!db) { if (callback) callback(); return; }
+      const tx = db.transaction(["borrador_media"], "readwrite");
+      tx.objectStore("borrador_media").delete("active_media");
       tx.oncomplete = () => { if (callback) callback(); };
     }
 
     function checkPendingDraft() {
-      const tx = db.transaction(["borrador"], "readonly");
-      const req = tx.objectStore("borrador").get("active_draft");
-      req.onsuccess = () => {
-        const draft = req.result;
-        if (draft && draft.ship) {
-          currentShip = draft.ship;
-          document.getElementById("headerTitle").innerText = currentShip.name;
-          document.getElementById("btnBack").classList.remove("hidden");
-          document.getElementById("viewShips").classList.add("hidden");
-          document.getElementById("viewGallery").classList.add("hidden");
-          document.getElementById("viewForm").classList.remove("hidden");
+      const savedTextRaw = localStorage.getItem("active_draft_text");
+      if (!savedTextRaw) return;
 
-          document.getElementById("inputDateTime").value = draft.dateTime;
-          document.getElementById("inputPatron").value = draft.patron || "";
-          document.getElementById("inputIngeniero").value = draft.ingeniero || "";
-          document.getElementById("inputMotorista").value = draft.motorista || "";
-          document.getElementById("inputVigilante").value = draft.vigilante || "";
-          document.getElementById("inputObservaciones").value = draft.observaciones || "";
-          videoItems = draft.videos || [];
-          photoItems = draft.photos || [];
-          renderVideoList();
-          renderPhotoList();
-          document.getElementById("draftStatus").innerText = "🔄 Sesión restaurada automáticamente";
+      const textDraft = JSON.parse(savedTextRaw);
+      if (!textDraft || !textDraft.ship) return;
+
+      currentShip = textDraft.ship;
+      document.getElementById("headerTitle").innerText = currentShip.name;
+      document.getElementById("btnBack").classList.remove("hidden");
+      document.getElementById("viewShips").classList.add("hidden");
+      document.getElementById("viewGallery").classList.add("hidden");
+      document.getElementById("viewForm").classList.remove("hidden");
+
+      document.getElementById("inputDateTime").value = textDraft.dateTime || "";
+      document.getElementById("inputPatron").value = textDraft.patron || "";
+      document.getElementById("inputIngeniero").value = textDraft.ingeniero || "";
+      document.getElementById("inputMotorista").value = textDraft.motorista || "";
+      document.getElementById("inputVigilante").value = textDraft.vigilante || "";
+      document.getElementById("inputObservaciones").value = textDraft.observaciones || "";
+
+      const tx = db.transaction(["borrador_media"], "readonly");
+      const req = tx.objectStore("borrador_media").get("active_media");
+      req.onsuccess = () => {
+        const mediaData = req.result;
+        if (mediaData) {
+          videoItems = mediaData.videos || [];
+          photoItems = mediaData.photos || [];
+          // Sincronizar últimos textos escritos en descripciones/títulos
+          if (textDraft.videoDescriptions) {
+            videoItems.forEach((v, i) => { if (textDraft.videoDescriptions[i] !== undefined) v.description = textDraft.videoDescriptions[i]; });
+          }
+          if (textDraft.photoTitles) {
+            photoItems.forEach((p, i) => { if (textDraft.photoTitles[i] !== undefined) p.title = textDraft.photoTitles[i]; });
+          }
         }
+        renderVideoList();
+        renderPhotoList();
+        document.getElementById("draftStatus").innerText = "🔄 Sesión, textos y archivos restaurados";
       };
     }
 
@@ -319,7 +352,7 @@
 
     function goHome() {
       if (!document.getElementById("viewForm").classList.contains("hidden")) {
-        saveDraftToDB();
+        saveDraftText();
       }
       currentShip = null;
       document.getElementById("headerTitle").innerText = "Embarcaciones";
@@ -344,28 +377,38 @@
       photoItems = [];
       renderVideoList();
       renderPhotoList();
-      saveDraftToDB();
+      saveDraftText();
+      saveDraftMedia();
     }
 
     function cancelForm() {
       if (confirm("¿Seguro que desea descartar este inventario y borrar los videos/fotos temporales?")) {
-        clearDraftFromDB(() => {
+        clearAllDraft(() => {
           openShipGallery(currentShip.id, currentShip.name, currentShip.code);
         });
       }
     }
-    function handleAddVideo(event) {
+    async function handleAddVideo(event) {
       const file = event.target.files[0];
       if (!file) return;
-      const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
-      videoItems.push({ file: file, description: "", sizeMB: sizeMB });
-      event.target.value = "";
-      renderVideoList();
-      saveDraftToDB();
+      const statusEl = document.getElementById("draftStatus");
+      statusEl.innerText = "⏳ Procesando video en memoria...";
+
+      try {
+        const buffer = await fileToArrayBuffer(file);
+        const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+        videoItems.push({ buffer: buffer, mimeType: file.type || "video/mp4", description: "", sizeMB: sizeMB });
+        event.target.value = "";
+        renderVideoList();
+        saveDraftText();
+        saveDraftMedia();
+      } catch (err) {
+        alert("⚠️ Error al leer el video. Intente grabar un clip más corto.");
+      }
     }
 
-    function updateVideoDesc(index, value) { videoItems[index].description = value; saveDraftToDB(); }
-    function removeVideo(index) { videoItems.splice(index, 1); renderVideoList(); saveDraftToDB(); }
+    function updateVideoDesc(index, value) { videoItems[index].description = value; saveDraftText(); }
+    function removeVideo(index) { videoItems.splice(index, 1); renderVideoList(); saveDraftText(); saveDraftMedia(); }
 
     function renderVideoList() {
       const container = document.getElementById("videoListContainer");
@@ -384,17 +427,26 @@
       });
     }
 
-    function handleAddPhoto(event) {
+    async function handleAddPhoto(event) {
       const file = event.target.files[0];
       if (!file) return;
-      photoItems.push({ file: file, title: "" });
-      event.target.value = "";
-      renderPhotoList();
-      saveDraftToDB();
+      const statusEl = document.getElementById("draftStatus");
+      statusEl.innerText = "⏳ Guardando foto en memoria...";
+
+      try {
+        const buffer = await fileToArrayBuffer(file);
+        photoItems.push({ buffer: buffer, mimeType: file.type || "image/jpeg", title: "" });
+        event.target.value = "";
+        renderPhotoList();
+        saveDraftText();
+        saveDraftMedia();
+      } catch (err) {
+        alert("⚠️ Error al procesar la foto.");
+      }
     }
 
-    function updatePhotoTitle(index, value) { photoItems[index].title = value; saveDraftToDB(); }
-    function removePhoto(index) { photoItems.splice(index, 1); renderPhotoList(); saveDraftToDB(); }
+    function updatePhotoTitle(index, value) { photoItems[index].title = value; saveDraftText(); }
+    function removePhoto(index) { photoItems.splice(index, 1); renderPhotoList(); saveDraftText(); saveDraftMedia(); }
 
     function renderPhotoList() {
       const container = document.getElementById("photoListContainer");
@@ -403,7 +455,7 @@
         container.innerHTML += `
           <div class="media-item-box" style="border-left: 4px solid var(--success);">
             <div class="media-item-header">
-              <span>📷 Foto #${index + 1} adjuntada</span>
+              <span>📷 Foto #${index + 1} guardada</span>
               <button type="button" class="btn-remove" onclick="removePhoto(${index})">Quitar</button>
             </div>
             <input type="text" placeholder="Título de la foto (Ej. Hoja 1 Acta Firmada)*" 
@@ -448,8 +500,8 @@
         motorista,
         vigilante,
         observaciones,
-        videos: videoItems.map(v => ({ blob: v.file, description: v.description.trim() })),
-        photos: photoItems.map(p => ({ blob: p.file, title: p.title.trim() })),
+        videos: videoItems.map(v => ({ blob: new Blob([v.buffer], { type: v.mimeType }), description: v.description.trim() })),
+        photos: photoItems.map(p => ({ blob: new Blob([p.buffer], { type: p.mimeType }), title: p.title.trim() })),
         timestamp: Date.now()
       };
 
@@ -457,7 +509,7 @@
       tx.objectStore("inventarios").add(record);
 
       tx.oncomplete = () => {
-        clearDraftFromDB(() => {
+        clearAllDraft(() => {
           btnSave.innerText = "💾 Finalizar y Guardar Inventario";
           btnSave.disabled = false;
           alert("✅ Inventario guardado definitivamente en el historial.");
@@ -484,7 +536,7 @@
         list.innerHTML = "";
         currentShipRecords.forEach((rec, recIndex) => {
           let videosHTML = "";
-          const videosList = rec.videos || (rec.videoBlob ? [{ blob: rec.videoBlob, description: "Video de Inventario" }] : []);
+          const videosList = rec.videos || [];
           videosList.forEach((v, idx) => {
             const vURL = URL.createObjectURL(v.blob);
             videosHTML += `
@@ -496,7 +548,7 @@
           });
 
           let photosHTML = "";
-          const photosList = rec.photos || (rec.photoBlob ? [{ blob: rec.photoBlob, title: "Acta Firmada" }] : []);
+          const photosList = rec.photos || [];
           photosList.forEach((p, idx) => {
             const pURL = URL.createObjectURL(p.blob);
             photosHTML += `
@@ -757,4 +809,5 @@
   </script>
 </body>
 </html>
+
 
